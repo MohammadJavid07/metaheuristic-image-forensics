@@ -151,7 +151,6 @@ def discover_pairs(images_dir: str, masks_dir: str):
         stem = os.path.splitext(img_name)[0]
         matched_mask = None
 
-        # Exact or suffixed match
         candidates = [
             f"{stem}_mask.png",
             f"{stem}_mask.jpg",
@@ -163,7 +162,6 @@ def discover_pairs(images_dir: str, masks_dir: str):
                 matched_mask = cand
                 break
 
-        # Fallback: match by shared prefix if only one mask starts with stem
         if matched_mask is None:
             prefix_matches = [m for m in mask_files if os.path.splitext(m)[0].startswith(stem)]
             if len(prefix_matches) == 1:
@@ -192,12 +190,10 @@ def assign_leak_free_splits(records: list[dict], seed: int = 42) -> list[dict]:
     indices = np.arange(len(records))
     groups = [r["source_group_id"] for r in records]
 
-    # First hold out ~20% of groups for test
     test_size = max(1.0 / n_groups, 0.20)
     gss_test = GroupShuffleSplit(n_splits=1, test_size=test_size, random_state=seed)
     train_val_idx, test_idx = next(gss_test.split(indices, groups=groups))
 
-    # Next split remaining into train (~75% of remaining) and val (~25% of remaining)
     rem_groups = [groups[i] for i in train_val_idx]
     n_rem_groups = len(set(rem_groups))
     val_size = max(1.0 / max(n_rem_groups, 1), 0.25)
@@ -225,6 +221,19 @@ def assign_leak_free_splits(records: list[dict], seed: int = 42) -> list[dict]:
     return records
 
 
+def resolve_target_sample_count(stage: str, available_count: int, max_samples: int | None) -> int:
+    """
+    Resolves how many samples to select for the requested stage.
+    """
+    if max_samples is not None:
+        return min(available_count, max_samples)
+    if stage == "pilot":
+        return min(available_count, 5)
+    if stage == "scale500":
+        return min(available_count, 500)
+    return available_count
+
+
 def build_representative_subset(
     images_dir: str = "data/tgif2_sample/images",
     masks_dir: str = "data/tgif2_sample/masks",
@@ -235,8 +244,8 @@ def build_representative_subset(
 ):
     """
     Builds a stratified, leak-free subset manifest and summary JSON.
-    stage='pilot' selects a compact subset for fast development;
-    stage='expanded' uses up to max_samples (or all available) for consistency checks.
+    Supported stages: 'pilot' (default 5), 'expanded' (all available unless capped),
+    and 'scale500' (up to 500 available pairs).
     """
     pairs = discover_pairs(images_dir, masks_dir)
     if len(pairs) <= 1 and ensure_diverse_local:
@@ -291,11 +300,7 @@ def build_representative_subset(
             break
         round_idx += 1
 
-    if stage == "pilot":
-        target_n = min(len(selected), max_samples if max_samples is not None else 5)
-    else:
-        target_n = min(len(selected), max_samples) if max_samples is not None else len(selected)
-
+    target_n = resolve_target_sample_count(stage, len(selected), max_samples)
     subset = selected[:target_n]
     subset = assign_leak_free_splits(subset, seed=seed)
 
@@ -343,13 +348,19 @@ def build_representative_subset(
         "selection_criteria": [
             "Stratified sampling across manipulation types, mask area size buckets, and spatial location buckets instead of pure random sampling.",
             "Leak-free train/val/test split grouped by source_group_id so derivatives of the same original image never cross splits.",
-            "Progressive scaling from pilot subset to expanded subset for consistency verification.",
+            "Progressive scaling from pilot subset to expanded and scale500 subsets for consistency verification.",
         ],
     }
 
     summary_path = "outputs/subset_summary.json"
     with open(summary_path, mode="w", encoding="utf-8") as f:
         json.dump(summary, f, indent=2)
+
+    if stage == "scale500" and len(subset) < 500:
+        print(
+            f"[Notice] Requested 'scale500' (target 500), but only {len(subset)} valid pairs "
+            f"are currently available in '{images_dir}'."
+        )
 
     print(f"[Success] Built '{stage}' subset ({len(subset)}/{len(records)} pairs). Leakage={leakage_detected}")
     print(f"[Success] Saved manifest to {manifest_path} and summary to {summary_path}")

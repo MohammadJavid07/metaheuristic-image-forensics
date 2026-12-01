@@ -1,5 +1,5 @@
 {
-  "stage": "expanded",
+  "stage": "scale500",
   "seed": 42,
   "total_discovered_pairs": 10,
   "selected_subset_size": 10,
@@ -29,6 +29,6 @@
   "selection_criteria": [
     "Stratified sampling across manipulation types, mask area size buckets, and spatial location buckets instead of pure random sampling.",
     "Leak-free train/val/test split grouped by source_group_id so derivatives of the same original image never cross splits.",
-    "Progressive scaling from pilot subset to expanded subset for consistency verification."
+    "Progressive scaling from pilot subset to expanded and scale500 subsets for consistency verification."
   ]
 }
