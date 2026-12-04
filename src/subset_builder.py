@@ -131,51 +131,6 @@ def generate_diverse_local_samples(
     return created_pairs
 
 
-def discover_pairs(images_dir: str, masks_dir: str):
-    """
-    Matches image files in images_dir with corresponding mask files in masks_dir.
-    """
-    if not os.path.isdir(images_dir) or not os.path.isdir(masks_dir):
-        return []
-
-    valid_exts = (".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff")
-    img_files = sorted(
-        [f for f in os.listdir(images_dir) if f.lower().endswith(valid_exts)]
-    )
-    mask_files = sorted(
-        [f for f in os.listdir(masks_dir) if f.lower().endswith(valid_exts)]
-    )
-
-    pairs = []
-    for img_name in img_files:
-        stem = os.path.splitext(img_name)[0]
-        matched_mask = None
-
-        candidates = [
-            f"{stem}_mask.png",
-            f"{stem}_mask.jpg",
-            f"{stem}.png",
-            f"{stem}.jpg",
-        ]
-        for cand in candidates:
-            if cand in mask_files:
-                matched_mask = cand
-                break
-
-        if matched_mask is None:
-            prefix_matches = [m for m in mask_files if os.path.splitext(m)[0].startswith(stem)]
-            if len(prefix_matches) == 1:
-                matched_mask = prefix_matches[0]
-
-        if matched_mask is not None:
-            pairs.append((
-                os.path.join(images_dir, img_name),
-                os.path.join(masks_dir, matched_mask),
-            ))
-
-    return pairs
-
-
 def assign_leak_free_splits(records: list[dict], seed: int = 42) -> list[dict]:
     """
     Assigns 'train', 'val', or 'test' strictly by source_group_id so derivatives
@@ -377,3 +332,51 @@ def _count_field(rows: list[dict], field: str) -> dict[str, int]:
 
 if __name__ == "__main__":
     build_representative_subset(stage="pilot", max_samples=5, seed=42)
+def discover_pairs(images_dir: str, masks_dir: str):
+    """Matches TGIF2 manipulated images with ground-truth masks."""
+    import os
+    import re
+
+    if not os.path.isdir(images_dir) or not os.path.isdir(masks_dir):
+        return []
+
+    valid_exts = (".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff")
+    img_files = sorted([f for f in os.listdir(images_dir) if f.lower().endswith(valid_exts)])
+    mask_set = {f for f in os.listdir(masks_dir) if f.lower().endswith(valid_exts)}
+    mask_list = sorted(mask_set)
+
+    pairs = []
+    for img_name in img_files:
+        matched_mask = None
+
+        if ".png_" in img_name:
+            base_mask = img_name.split(".png_")[0] + ".png"
+            base_stem = os.path.splitext(base_mask)[0]
+            cands = [base_mask, f"{base_stem}_1024.png", f"{base_stem}-1024.png"]
+            m = re.match(r"^(\d+)_mask_[^_]+\.png$", base_mask)
+            if m:
+                cands.append(f"{m.group(1)}_mask_1024.png")
+            for c in cands:
+                if c in mask_set:
+                    matched_mask = c
+                    break
+
+        if matched_mask is None:
+            stem = os.path.splitext(img_name)[0]
+            for c in (f"{stem}_mask.png", f"{stem}_mask.jpg", f"{stem}.png", f"{stem}.jpg"):
+                if c in mask_set:
+                    matched_mask = c
+                    break
+
+        if matched_mask is None:
+            m = re.match(r"^(\d+)_", img_name)
+            if m:
+                pref = f"{m.group(1)}_mask"
+                hits = [x for x in mask_list if x.startswith(pref)]
+                if hits:
+                    matched_mask = hits[0]
+
+        if matched_mask is not None:
+            pairs.append((os.path.join(images_dir, img_name), os.path.join(masks_dir, matched_mask)))
+
+    return pairs

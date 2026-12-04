@@ -10,3 +10,5 @@ __pycache__/
 # IDE and OS files
 .vscode/
 .DS_Store
+# Dataset files
+data/tgif2_dataset/

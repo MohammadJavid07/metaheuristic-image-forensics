@@ -16,24 +16,36 @@ def reconstruct_prediction_mask(segments, best_individual, region_ids):
 
 def compute_metrics(pred_mask, gt_mask):
     """
-    Computes IoU, F1-Score, and Pixel Accuracy.
+    Computes IoU, F1-Score, Precision, and Recall.
     """
+    pred_mask = np.asarray(pred_mask)
+    gt_mask = np.asarray(gt_mask)
+
+    if pred_mask.ndim == 3:
+        pred_mask = cv2.cvtColor(pred_mask, cv2.COLOR_BGR2GRAY)
+    if gt_mask.ndim == 3:
+        gt_mask = cv2.cvtColor(gt_mask, cv2.COLOR_BGR2GRAY)
+
+    target_h, target_w = pred_mask.shape[:2]
+    if gt_mask.shape[:2] != (target_h, target_w):
+        gt_mask = cv2.resize(gt_mask, (target_w, target_h), interpolation=cv2.INTER_NEAREST)
+
     pred_bin = (pred_mask > 127).astype(np.uint8)
     gt_bin = (gt_mask > 127).astype(np.uint8)
-    
+
     intersection = np.logical_and(pred_bin, gt_bin).sum()
     union = np.logical_or(pred_bin, gt_bin).sum()
-    
+
     iou = intersection / (union + 1e-5)
-    
+
     true_positive = intersection
     false_positive = np.sum((pred_bin == 1) & (gt_bin == 0))
     false_negative = np.sum((pred_bin == 0) & (gt_bin == 1))
-    
+
     precision = true_positive / (true_positive + false_positive + 1e-5)
     recall = true_positive / (true_positive + false_negative + 1e-5)
     f1 = 2 * (precision * recall) / (precision + recall + 1e-5)
-    
+
     return float(iou), float(f1), float(precision), float(recall)
 
 if __name__ == "__main__":

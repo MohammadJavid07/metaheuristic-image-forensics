@@ -1,30 +1,27 @@
 {
-  "stage": "scale500",
+  "stage": "scale_2058",
   "seed": 42,
-  "total_discovered_pairs": 10,
-  "selected_subset_size": 10,
-  "unique_source_groups": 10,
+  "total_discovered_pairs": 2058,
+  "selected_subset_size": 2058,
+  "unique_source_groups": 2058,
   "cross_split_group_leakage": false,
   "manipulation_counts": {
-    "inpaint": 3,
-    "localized_edit": 3,
-    "semantic_region_edit": 3,
-    "textured_inpaint": 1
+    "flux": 2058
   },
   "size_bucket_counts": {
-    "large": 1,
-    "medium": 5,
-    "small": 4
+    "large": 84,
+    "medium": 477,
+    "small": 1497
   },
   "location_bucket_counts": {
-    "border": 2,
-    "center": 4,
-    "off_center": 4
+    "border": 606,
+    "center": 861,
+    "off_center": 591
   },
   "split_counts": {
-    "test": 2,
-    "train": 6,
-    "val": 2
+    "test": 412,
+    "train": 1234,
+    "val": 412
   },
   "selection_criteria": [
     "Stratified sampling across manipulation types, mask area size buckets, and spatial location buckets instead of pure random sampling.",
